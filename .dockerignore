@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+.pnpm-store
+.git
+**/.git
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.secret
