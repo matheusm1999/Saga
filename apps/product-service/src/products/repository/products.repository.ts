@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Collection, MongoClient, ObjectId } from 'mongodb';
-import { Product } from '../entity/product.entity';
+import { Product, ProductChanges } from '../entity/product.entity';
 
 interface ProductDocument {
   _id: ObjectId;
@@ -11,8 +11,6 @@ interface ProductDocument {
   createdAt: Date;
   updatedAt: Date;
 }
-
-type ProductChanges = Partial<Omit<Product, 'id'>>;
 
 @Injectable()
 export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
@@ -44,8 +42,15 @@ export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
     return document ? this.toEntity(document) : null;
   }
 
-  async create(product: Omit<Product, 'id'>): Promise<Product> {
-    const document: Omit<ProductDocument, '_id'> = product;
+  async create(product: Product): Promise<Product> {
+    const document: Omit<ProductDocument, '_id'> = {
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      active: product.active,
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt,
+    };
     const result = await this.collection.insertOne(document as ProductDocument);
     return new Product(
       result.insertedId.toHexString(),
@@ -58,8 +63,8 @@ export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async update(id: ObjectId, changes: ProductChanges): Promise<Product | null> {
-    await this.collection.updateOne({ _id: id }, { $set: changes });
+  async update(id: ObjectId, changes: ProductChanges, updatedAt: Date): Promise<Product | null> {
+    await this.collection.updateOne({ _id: id }, { $set: { ...changes, updatedAt } });
     return this.findById(id);
   }
 

@@ -2,16 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ObjectId } from 'mongodb';
 import { CreateProductDto } from '../dto/create-product.dto';
 import { UpdateProductDto } from '../dto/update-product.dto';
-import { Product } from '../entity/product.entity';
+import { Product, ProductChanges } from '../entity/product.entity';
 import { ProductsRepository } from '../repository/products.repository';
-
-interface ProductChanges {
-  name?: string;
-  description?: string;
-  price?: number;
-  active?: boolean;
-  updatedAt: Date;
-}
 
 @Injectable()
 export class ProductsService {
@@ -29,42 +21,48 @@ export class ProductsService {
 
   create(body: CreateProductDto): Promise<Product> {
     const now = new Date();
-    return this.repository.create({
-      name: this.requiredText(body.name, 'name'),
-      description: this.requiredText(body.description, 'description'),
-      price: this.price(body.price),
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    });
+    try {
+      return this.repository.create(Product.create({
+        name: body.name as string,
+        description: body.description as string,
+        price: body.price as number,
+        active: true,
+        createdAt: now,
+      }, now));
+    } catch (error) {
+      throw this.badRequest(error);
+    }
   }
 
   async update(id: string, body: UpdateProductDto): Promise<Product> {
     const productId = this.parseId(id);
-    await this.get(id);
+    const product = await this.get(id);
 
-    const changes: ProductChanges = { updatedAt: new Date() };
-    if (body.name !== undefined) changes.name = this.requiredText(body.name, 'name');
-    if (body.description !== undefined) {
-      changes.description = this.requiredText(body.description, 'description');
+    let updated: Product;
+    try {
+      updated = product.update(body);
+    } catch (error) {
+      throw this.badRequest(error);
     }
-    if (body.price !== undefined) changes.price = this.price(body.price);
-    if (body.active !== undefined) changes.active = body.active;
 
-    const product = await this.repository.update(productId, changes);
-    if (!product) throw new NotFoundException('Product not found');
-    return product;
+    const changes: ProductChanges = {
+      name: updated.name,
+      description: updated.description,
+      price: updated.price,
+      active: updated.active,
+    };
+    const result = await this.repository.update(productId, changes, updated.updatedAt);
+    if (!result) throw new NotFoundException('Product not found');
+    return result;
   }
 
   async deactivate(id: string): Promise<Product> {
     const productId = this.parseId(id);
-    await this.get(id);
-    const product = await this.repository.update(productId, {
-      active: false,
-      updatedAt: new Date(),
-    });
-    if (!product) throw new NotFoundException('Product not found');
-    return product;
+    const product = await this.get(id);
+    const updated = product.deactivate();
+    const result = await this.repository.update(productId, { active: false }, updated.updatedAt);
+    if (!result) throw new NotFoundException('Product not found');
+    return result;
   }
 
   private parseId(id: string): ObjectId {
@@ -72,17 +70,7 @@ export class ProductsService {
     return new ObjectId(id);
   }
 
-  private requiredText(value: string | undefined, field: string): string {
-    if (!value || value.trim().length === 0) {
-      throw new BadRequestException(`${field} must be a non-empty string`);
-    }
-    return value.trim();
-  }
-
-  private price(value: number | undefined): number {
-    if (value === undefined || !Number.isFinite(value) || value < 0) {
-      throw new BadRequestException('price must be a non-negative number');
-    }
-    return value;
+  private badRequest(error: unknown): BadRequestException {
+    return new BadRequestException(error instanceof Error ? error.message : 'Invalid product');
   }
 }
