@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Collection, MongoClient, ObjectId } from 'mongodb';
-import { Product, ProductChanges } from '../entity/product.entity';
+import { Product } from '../domain/product/product';
+import { ProductChanges, ProductProps } from '../domain/product/types';
 
 interface ProductDocument {
   _id: ObjectId;
@@ -37,8 +38,8 @@ export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
     return documents.map((document) => this.toEntity(document));
   }
 
-  async findById(id: ObjectId): Promise<Product | null> {
-    const document = await this.collection.findOne({ _id: id });
+  async findById(id: string): Promise<Product | null> {
+    const document = await this.collection.findOne({ _id: this.toObjectId(id) });
     return document ? this.toEntity(document) : null;
   }
 
@@ -52,31 +53,38 @@ export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
       updatedAt: product.updatedAt,
     };
     const result = await this.collection.insertOne(document as ProductDocument);
-    return new Product(
-      result.insertedId.toHexString(),
-      product.name,
-      product.description,
-      product.price,
-      product.active,
-      product.createdAt,
-      product.updatedAt,
-    );
+    const props: ProductProps = {
+      id: result.insertedId.toHexString(),
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      active: product.active,
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt,
+    };
+    return Product.reconstitute(props);
   }
 
-  async update(id: ObjectId, changes: ProductChanges, updatedAt: Date): Promise<Product | null> {
-    await this.collection.updateOne({ _id: id }, { $set: { ...changes, updatedAt } });
+  async update(id: string, changes: ProductChanges, updatedAt: Date): Promise<Product | null> {
+    const objectId = this.toObjectId(id);
+    await this.collection.updateOne({ _id: objectId }, { $set: { ...changes, updatedAt } });
     return this.findById(id);
   }
 
+  private toObjectId(id: string): ObjectId {
+    return new ObjectId(id);
+  }
+
   private toEntity(document: ProductDocument): Product {
-    return new Product(
-      document._id.toHexString(),
-      document.name,
-      document.description,
-      document.price,
-      document.active,
-      document.createdAt,
-      document.updatedAt,
-    );
+    const props: ProductProps = {
+      id: document._id.toHexString(),
+      name: document.name,
+      description: document.description,
+      price: document.price,
+      active: document.active,
+      createdAt: document.createdAt,
+      updatedAt: document.updatedAt,
+    };
+    return Product.reconstitute(props);
   }
 }

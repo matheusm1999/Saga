@@ -1,68 +1,68 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ObjectId } from 'mongodb';
+import { CreateProductUseCase } from '../use-cases/product/create-product.use-case';
+import { DeactivateProductUseCase } from '../use-cases/product/deactivate-product.use-case';
+import { GetProductUseCase, ProductNotFoundError } from '../use-cases/product/get-product.use-case';
+import { ListProductsUseCase } from '../use-cases/product/list-products.use-case';
+import { UpdateProductUseCase } from '../use-cases/product/update-product.use-case';
 import { CreateProductDto } from '../dto/create-product.dto';
 import { UpdateProductDto } from '../dto/update-product.dto';
-import { Product, ProductChanges } from '../entity/product.entity';
-import { ProductsRepository } from '../repository/products.repository';
+import { Product } from '../domain/product/product';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly repository: ProductsRepository) {}
+  constructor(
+    private readonly listProducts: ListProductsUseCase,
+    private readonly getProduct: GetProductUseCase,
+    private readonly createProduct: CreateProductUseCase,
+    private readonly updateProduct: UpdateProductUseCase,
+    private readonly deactivateProduct: DeactivateProductUseCase,
+  ) {}
 
   list(): Promise<Product[]> {
-    return this.repository.findAll();
+    return this.listProducts.execute();
   }
 
   async get(id: string): Promise<Product> {
-    const product = await this.repository.findById(this.parseId(id));
-    if (!product) throw new NotFoundException('Product not found');
-    return product;
+    const productId = this.parseId(id);
+    try {
+      return await this.getProduct.execute({ productId: productId.toHexString() });
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
   }
 
-  create(body: CreateProductDto): Promise<Product> {
-    const now = new Date();
+  async create(body: CreateProductDto): Promise<Product> {
     try {
-      return this.repository.create(Product.create({
+      return await this.createProduct.execute({
         name: body.name as string,
         description: body.description as string,
         price: body.price as number,
-        active: true,
-        createdAt: now,
-      }, now));
+      });
     } catch (error) {
-      throw this.badRequest(error);
+      throw this.toHttpError(error);
     }
   }
 
   async update(id: string, body: UpdateProductDto): Promise<Product> {
     const productId = this.parseId(id);
-    const product = await this.get(id);
-
-    let updated: Product;
     try {
-      updated = product.update(body);
+      return await this.updateProduct.execute({
+        productId: productId.toHexString(),
+        changes: body,
+      });
     } catch (error) {
-      throw this.badRequest(error);
+      throw this.toHttpError(error);
     }
-
-    const changes: ProductChanges = {
-      name: updated.name,
-      description: updated.description,
-      price: updated.price,
-      active: updated.active,
-    };
-    const result = await this.repository.update(productId, changes, updated.updatedAt);
-    if (!result) throw new NotFoundException('Product not found');
-    return result;
   }
 
   async deactivate(id: string): Promise<Product> {
     const productId = this.parseId(id);
-    const product = await this.get(id);
-    const updated = product.deactivate();
-    const result = await this.repository.update(productId, { active: false }, updated.updatedAt);
-    if (!result) throw new NotFoundException('Product not found');
-    return result;
+    try {
+      return await this.deactivateProduct.execute({ productId: productId.toHexString() });
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
   }
 
   private parseId(id: string): ObjectId {
@@ -70,7 +70,13 @@ export class ProductsService {
     return new ObjectId(id);
   }
 
-  private badRequest(error: unknown): BadRequestException {
-    return new BadRequestException(error instanceof Error ? error.message : 'Invalid product');
+  private toHttpError(error: unknown): Error {
+    if (error instanceof ProductNotFoundError) {
+      return new NotFoundException(error.message);
+    }
+    if (error instanceof Error) {
+      return new BadRequestException(error.message);
+    }
+    return new BadRequestException('Invalid product');
   }
 }

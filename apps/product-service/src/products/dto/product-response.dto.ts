@@ -1,4 +1,4 @@
-import { Product } from '../entity/product.entity';
+import { Product } from '../domain/product/product';
 
 export class ProductResponseDto {
   constructor(
