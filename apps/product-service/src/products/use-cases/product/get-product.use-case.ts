@@ -1,5 +1,5 @@
 import { Product } from '../../domain/product/product';
-import { ProductsRepository } from '../../repository/products.repository';
+import { ProductRepositoryPort } from '../../domain/product/product-repository.port';
 
 export interface GetProductInput {
   productId: string;
@@ -13,7 +13,7 @@ export class ProductNotFoundError extends Error {
 }
 
 export class GetProductUseCase {
-  constructor(private readonly repository: ProductsRepository) {}
+  constructor(private readonly repository: ProductRepositoryPort) {}
 
   async execute(input: GetProductInput): Promise<Product> {
     const product = await this.repository.findById(input.productId);

@@ -1,6 +1,6 @@
 import { Product } from '../../domain/product/product';
+import { ProductRepositoryPort } from '../../domain/product/product-repository.port';
 import { CreateProductInput as ProductCreateInput } from '../../domain/product/types';
-import { ProductsRepository } from '../../repository/products.repository';
 
 export interface CreateProductInput {
   name: string;
@@ -9,7 +9,7 @@ export interface CreateProductInput {
 }
 
 export class CreateProductUseCase {
-  constructor(private readonly repository: ProductsRepository) {}
+  constructor(private readonly repository: ProductRepositoryPort) {}
 
   execute(input: CreateProductInput): Promise<Product> {
     const now = new Date();

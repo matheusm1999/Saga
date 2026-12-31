@@ -1,8 +1,8 @@
 import { Product } from '../../domain/product/product';
-import { ProductsRepository } from '../../repository/products.repository';
+import { ProductRepositoryPort } from '../../domain/product/product-repository.port';
 
 export class ListProductsUseCase {
-  constructor(private readonly repository: ProductsRepository) {}
+  constructor(private readonly repository: ProductRepositoryPort) {}
 
   execute(): Promise<Product[]> {
     return this.repository.findAll();

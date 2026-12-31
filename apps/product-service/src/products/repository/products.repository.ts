@@ -1,7 +1,8 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Collection, MongoClient, ObjectId } from 'mongodb';
 import { Product } from '../domain/product/product';
-import { ProductChanges, ProductProps } from '../domain/product/types';
+import { ProductRepositoryPort } from '../domain/product/product-repository.port';
+import { ProductProps } from '../domain/product/types';
 
 interface ProductDocument {
   _id: ObjectId;
@@ -14,11 +15,15 @@ interface ProductDocument {
 }
 
 @Injectable()
-export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
+export class ProductsRepository
+  extends ProductRepositoryPort
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly client: MongoClient;
   private collection!: Collection<ProductDocument>;
 
   constructor() {
+    super();
     const uri = process.env.MONGODB_URI ?? 'mongodb://localhost:27017';
     this.client = new MongoClient(uri);
   }
@@ -65,10 +70,21 @@ export class ProductsRepository implements OnModuleInit, OnModuleDestroy {
     return Product.reconstitute(props);
   }
 
-  async update(id: string, changes: ProductChanges, updatedAt: Date): Promise<Product | null> {
-    const objectId = this.toObjectId(id);
-    await this.collection.updateOne({ _id: objectId }, { $set: { ...changes, updatedAt } });
-    return this.findById(id);
+  async update(product: Product): Promise<Product | null> {
+    const objectId = this.toObjectId(product.id);
+    await this.collection.updateOne(
+      { _id: objectId },
+      {
+        $set: {
+          name: product.name,
+          description: product.description,
+          price: product.price,
+          active: product.active,
+          updatedAt: product.updatedAt,
+        },
+      },
+    );
+    return this.findById(product.id);
   }
 
   private toObjectId(id: string): ObjectId {
