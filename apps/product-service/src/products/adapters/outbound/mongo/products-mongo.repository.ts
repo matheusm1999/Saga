@@ -1,8 +1,8 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Collection, MongoClient, ObjectId } from 'mongodb';
-import { Product } from '../domain/product/product';
-import { ProductRepositoryPort } from '../domain/product/product-repository.port';
-import { ProductProps } from '../domain/product/types';
+import { Product } from '../../../domain/product/product';
+import { ProductRepositoryPort } from '../../../domain/product/product-repository.port';
+import { ProductProps } from '../../../domain/product/types';
 
 interface ProductDocument {
   _id: ObjectId;
@@ -15,7 +15,7 @@ interface ProductDocument {
 }
 
 @Injectable()
-export class ProductsRepository
+export class ProductsMongoRepository
   extends ProductRepositoryPort
   implements OnModuleInit, OnModuleDestroy
 {
